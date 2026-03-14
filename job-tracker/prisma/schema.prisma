@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStage {
+  SAVED
+  APPLIED
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime      @default(now())
+  applications Application[]
+  searches     SavedSearch[]
+}
+
+model Vacancy {
+  id         String   @id @default(cuid())
+  title      String
+  company    String
+  location   String?
+  salaryText String?
+  tags       Json?
+  createdAt  DateTime @default(now())
+  url        String
+  source     String
+  raw        Json?
+
+  externalId String?
+
+  applications Application[] // ✅ вот это добавить
+
+  @@unique([source, externalId], name: "source_externalId")
+}
+
+model Application {
+  id     String           @id @default(cuid())
+  userId String
+  user   User             @relation(fields: [userId], references: [id])
+  stage  ApplicationStage @default(SAVED)
+
+  title      String
+  company    String
+  url        String?
+  salaryText String?
+
+  // SQLite не поддерживает String[]
+  skills Json    @default("[]")
+  notes  String?
+
+  vacancyId String?
+  vacancy   Vacancy? @relation(fields: [vacancyId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, stage])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  provider  String
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([userId, provider])
+}
